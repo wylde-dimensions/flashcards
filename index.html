@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashcards</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    max-width: 560px; margin: 2rem auto; padding: 0 1rem;
+    color: #1f2328; background: #f6f7f9; line-height: 1.5;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; }
+  section { background: #fff; border: 1px solid #d0d7de; border-radius: 10px; padding: 1rem 1.25rem; }
+  label { display: block; font-weight: 600; margin-top: .75rem; }
+  textarea { width: 100%; font: inherit; padding: .5rem; border: 1px solid #8c959f; border-radius: 6px; resize: vertical; }
+  button {
+    font: inherit; padding: .5rem 1rem; margin-top: .75rem; margin-right: .5rem;
+    border: 1px solid #1f6feb; background: #1f6feb; color: #fff; border-radius: 6px; cursor: pointer;
+  }
+  button.secondary { background: #fff; color: #1f6feb; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, textarea:focus-visible, #card:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  #card, #study-card {
+    min-height: 160px; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 1.3rem; padding: 1.5rem; border: 2px solid #d0d7de; border-radius: 10px;
+    background: #fff; cursor: pointer; white-space: pre-wrap; word-break: break-word;
+  }
+  #card.back, #study-card.back { background: #eef6ff; border-color: #1f6feb; }
+  #study-card.done { cursor: default; }
+  #study-card:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .muted { color: #57606a; font-size: .9rem; }
+  #message { min-height: 1.5em; }
+</style>
+</head>
+<body>
+  <h1>Flashcards</h1>
+  <p class="muted">Your cards are saved in this browser only.</p>
+
+  <h2>Add a card</h2>
+  <section>
+    <form id="add-form">
+      <label for="front">Front (question)</label>
+      <textarea id="front" rows="2" required>What is cognitive defusion?</textarea>
+      <label for="back">Back (answer)</label>
+      <textarea id="back" rows="2" required>An ACT skill: noticing a thought as just a thought, instead of treating it as a fact or a command.</textarea>
+      <button type="submit">Add card</button>
+      <p id="message" class="muted" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <h2>Study (cards due today)</h2>
+  <section>
+    <div id="study-card" role="button" tabindex="0" aria-live="polite"></div>
+    <p id="study-info" class="muted"></p>
+    <div id="study-buttons">
+      <button type="button" id="study-flip">Flip</button>
+      <button type="button" class="secondary" id="missed">Missed</button>
+      <button type="button" id="got-it">Got it</button>
+      <button type="button" class="secondary" id="too-easy">Too easy</button>
+    </div>
+  </section>
+
+  <h2>Flip through all your cards</h2>
+  <section>
+    <div id="card" role="button" tabindex="0" aria-live="polite"></div>
+    <p id="position" class="muted"></p>
+    <button type="button" class="secondary" id="prev">Previous</button>
+    <button type="button" id="flip">Flip</button>
+    <button type="button" class="secondary" id="next">Next</button>
+  </section>
+
+<script src="scheduler.js"></script>
+<script>
+  // Cards are stored in the browser's localStorage under this key.
+  const STORAGE_KEY = "flashcards.v1";
+
+  function loadCards() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return []; // bad or missing data: start fresh rather than crash
+    }
+  }
+
+  function saveCards() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+  }
+
+  // Sample cards, added once per browser. Cards you already have are kept.
+  const SAMPLE_KEY = "flashcards.samples.psychotherapy1";
+  const SAMPLES = [
+    ["What is the therapeutic alliance?", "The working relationship between client and therapist: a trusting bond, plus agreement on the goals and tasks of therapy."],
+    ["What is transference?", "When a client redirects feelings or expectations from an earlier relationship onto the therapist."],
+    ["What is countertransference?", "The therapist's own emotional reactions to the client, which can shape the work if they go unnoticed."],
+    ["What is cognitive restructuring?", "A CBT technique: spotting an unhelpful thought, weighing the evidence, and forming a more balanced one."],
+    ["What are automatic thoughts?", "Quick, often unnoticed thoughts that pop up in a situation and affect how a person feels and acts."],
+    ["What is behavioral activation?", "Scheduling meaningful or rewarding activities to break the cycle of low mood and withdrawal, often used for depression."],
+    ["What is exposure therapy?", "Facing a feared situation gradually and safely, so that fear and avoidance lessen over time."],
+    ["What is unconditional positive regard?", "Carl Rogers's term for accepting and valuing a client without judgment or conditions."],
+    ["What is motivational interviewing?", "A collaborative style of conversation that draws out a person's own reasons for change."],
+    ["What does the \"dialectical\" in DBT mean?", "Holding two seemingly opposite ideas at once, especially acceptance and change."],
+  ];
+
+  let cards = loadCards();
+  if (!localStorage.getItem(SAMPLE_KEY)) {
+    const have = new Set(cards.map((card) => card.front));
+    const fresh = SAMPLES.filter(([front]) => !have.has(front))
+      .map(([front, back]) => Scheduler.newCard(front, back, Date.now()));
+    cards = [...fresh, ...cards];
+    saveCards();
+    localStorage.setItem(SAMPLE_KEY, "added");
+  }
+  let index = 0;
+  let showingBack = false;
+
+  const form = document.getElementById("add-form");
+  const frontInput = document.getElementById("front");
+  const backInput = document.getElementById("back");
+  const message = document.getElementById("message");
+  const cardEl = document.getElementById("card");
+  const positionEl = document.getElementById("position");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const flipBtn = document.getElementById("flip");
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const front = frontInput.value.trim();
+    const back = backInput.value.trim();
+    if (!front || !back) {
+      message.textContent = "Please fill in both the front and the back.";
+      return;
+    }
+    // Spec: a new card starts in box 1 and is due right away (see scheduler.js).
+    cards.push(Scheduler.newCard(front, back, Date.now()));
+    saveCards();
+    frontInput.value = "";
+    backInput.value = "";
+    frontInput.focus();
+    message.textContent = "Card added. You have " + cards.length + " card" + (cards.length === 1 ? "" : "s") + ".";
+    index = cards.length - 1;
+    showingBack = false;
+    render();
+    renderStudy();
+  });
+
+  // ---- Study: only cards due today, one at a time ----
+  const studyCardEl = document.getElementById("study-card");
+  const studyInfoEl = document.getElementById("study-info");
+  const studyButtons = document.getElementById("study-buttons");
+  const studyFlipBtn = document.getElementById("study-flip");
+  const gotItBtn = document.getElementById("got-it");
+  const missedBtn = document.getElementById("missed");
+  const tooEasyBtn = document.getElementById("too-easy");
+  let studyShowingBack = false;
+
+  function currentStudyCard() {
+    return Scheduler.dueCards(cards, Date.now())[0] || null;
+  }
+
+  function studyFlip() {
+    if (!currentStudyCard()) return;
+    studyShowingBack = !studyShowingBack;
+    renderStudy();
+  }
+
+  function answer(update) {
+    const card = currentStudyCard();
+    if (!card) return;
+    const i = cards.indexOf(card);
+    cards[i] = update(card, Date.now());
+    saveCards();
+    studyShowingBack = false;
+    renderStudy();
+    render();
+  }
+
+  studyCardEl.addEventListener("click", studyFlip);
+  studyCardEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); studyFlip(); }
+  });
+  studyFlipBtn.addEventListener("click", studyFlip);
+  gotItBtn.addEventListener("click", () => answer(Scheduler.gotIt));
+  missedBtn.addEventListener("click", () => answer(Scheduler.missed));
+  tooEasyBtn.addEventListener("click", () => answer(Scheduler.tooEasy));
+
+  function formatWhen(time) {
+    return new Date(time).toLocaleString(undefined, {
+      weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+    });
+  }
+
+  function renderStudy() {
+    const due = Scheduler.dueCards(cards, Date.now());
+    const card = due[0];
+    if (!card) {
+      studyCardEl.classList.remove("back");
+      studyCardEl.classList.add("done");
+      studyButtons.hidden = true;
+      studyCardEl.removeAttribute("aria-label");
+      if (!cards.length) {
+        studyCardEl.textContent = "No cards yet. Add one above.";
+        studyInfoEl.textContent = "";
+      } else {
+        studyCardEl.textContent = "All done for today";
+        studyInfoEl.textContent = "Next card is due " + formatWhen(Scheduler.nextDue(cards)) + ".";
+      }
+      return;
+    }
+    studyCardEl.classList.remove("done");
+    studyButtons.hidden = false;
+    studyCardEl.classList.toggle("back", studyShowingBack);
+    studyCardEl.textContent = studyShowingBack ? card.back : card.front;
+    studyCardEl.setAttribute("aria-label", (studyShowingBack ? "Back: " : "Front: ") + studyCardEl.textContent + ". Press Enter to flip.");
+    // Answer buttons only after you have seen the answer.
+    gotItBtn.disabled = missedBtn.disabled = tooEasyBtn.disabled = !studyShowingBack;
+    studyInfoEl.textContent = due.length + " due today · box " + Scheduler.boxOf(card) +
+      (studyShowingBack ? "" : " · flip to see the answer");
+  }
+
+  function flip() {
+    if (!cards.length) return;
+    showingBack = !showingBack;
+    render();
+  }
+
+  function move(step) {
+    if (!cards.length) return;
+    index = (index + step + cards.length) % cards.length;
+    showingBack = false;
+    render();
+  }
+
+  cardEl.addEventListener("click", flip);
+  cardEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
+  });
+  flipBtn.addEventListener("click", flip);
+  prevBtn.addEventListener("click", () => move(-1));
+  nextBtn.addEventListener("click", () => move(1));
+
+  function render() {
+    const empty = cards.length === 0;
+    prevBtn.disabled = nextBtn.disabled = flipBtn.disabled = empty;
+    cardEl.classList.toggle("back", showingBack && !empty);
+    if (empty) {
+      cardEl.textContent = "No cards yet. Add one above.";
+      cardEl.setAttribute("aria-label", "No cards yet");
+      positionEl.textContent = "";
+      return;
+    }
+    const card = cards[index];
+    // textContent (not innerHTML) so whatever you type is shown as plain text.
+    cardEl.textContent = showingBack ? card.back : card.front;
+    cardEl.setAttribute("aria-label", (showingBack ? "Back: " : "Front: ") + cardEl.textContent + ". Press Enter to flip.");
+    positionEl.textContent = "Card " + (index + 1) + " of " + cards.length + " — showing the " + (showingBack ? "back" : "front");
+  }
+
+  render();
+  renderStudy();
+</script>
+</body>
+</html>
