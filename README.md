@@ -29,3 +29,7 @@ Each card sits in one of five boxes. The higher the box, the longer the wait: 1,
 Change the plan first, then ask your AI for one small piece at a time. Test it, look at it yourself, and save it.
 
 Lesson slides and take-home sheet: [educated-vibe-coding](https://github.com/wylde-dimensions/educated-vibe-coding)
+
+## License
+
+[MIT](LICENSE): use it, change it and share it. Just keep the license notice.
