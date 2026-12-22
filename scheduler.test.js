@@ -1,4 +1,4 @@
-// Tests for the Leitner schedule in SPEC.md.
+// Tests for the Leitner schedule.
 // Run with:  node --test
 // Uses only Node's built-in test tools, nothing to install.
 const test = require("node:test");
@@ -13,7 +13,6 @@ function cardIn(box, due = NOW) {
   return { id: "x", front: "f", back: "b", box, due };
 }
 
-// Done means #2
 test("a new card starts in box 1 and is due right away", () => {
   const card = S.newCard("hola", "hello", NOW);
   assert.equal(card.front, "hola");
@@ -23,7 +22,6 @@ test("a new card starts in box 1 and is due right away", () => {
   assert.equal(S.dueCards([card], NOW).length, 1);
 });
 
-// Done means #3
 test("Got it on a box 1 card: moves to box 2, due in 2 days", () => {
   const card = S.gotIt(cardIn(1), NOW);
   assert.equal(card.box, 2);
@@ -36,7 +34,6 @@ test("Got it follows the box table: 2->3 in 4 days, 3->4 in 8, 4->5 in 16", () =
   assert.deepEqual(pick(S.gotIt(cardIn(4), NOW)), { box: 5, due: NOW + 16 * DAY });
 });
 
-// Done means #4
 test("Missed on any card: back to box 1, due in 1 day", () => {
   for (const box of [1, 2, 3, 4, 5]) {
     const card = S.missed(cardIn(box), NOW);
@@ -45,7 +42,6 @@ test("Missed on any card: back to box 1, due in 1 day", () => {
   }
 });
 
-// Done means #5
 test("Got it on a box 5 card: stays in box 5, due in 16 days", () => {
   const card = S.gotIt(cardIn(5), NOW);
   assert.equal(card.box, 5);
@@ -74,7 +70,6 @@ test("dueCards: only cards due by the end of today", () => {
   assert.equal(S.dueCards(cards, NOW).length, 3);
 });
 
-// Done means #6
 test("nextDue: when nothing is due, gives the soonest due time", () => {
   const cards = [cardIn(3, NOW + 4 * DAY), cardIn(2, NOW + 2 * DAY)];
   assert.equal(S.dueCards(cards, NOW).length, 0);

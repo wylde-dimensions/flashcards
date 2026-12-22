@@ -136,7 +136,7 @@
       message.textContent = "Please fill in both the front and the back.";
       return;
     }
-    // Spec: a new card starts in box 1 and is due right away (see scheduler.js).
+    // A new card starts in box 1 and is due right away (see scheduler.js).
     cards.push(Scheduler.newCard(front, back, Date.now()));
     saveCards();
     frontInput.value = "";

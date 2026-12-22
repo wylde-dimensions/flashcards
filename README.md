@@ -19,14 +19,13 @@ Each card sits in one of five boxes. The higher the box, the longer the wait: 1,
 
 ## What's here
 
-- `SPEC.md`: the plan, including what "done" means. It was written before any code.
 - `index.html`: the app.
 - `scheduler.js`: decides when each card comes back.
 - `scheduler.test.js`: 13 tests for the schedule. With [Node.js](https://nodejs.org) installed, run `node --test`.
 
 ## Make it yours
 
-Change the plan first, then ask your AI for one small piece at a time. Test it, look at it yourself, and save it.
+Write down what you want first, then ask your AI for one small piece at a time. Test it, look at it yourself, and save it.
 
 Lesson slides and take-home sheet: [educated-vibe-coding](https://github.com/wylde-dimensions/educated-vibe-coding)
 

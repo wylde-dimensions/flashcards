@@ -1,4 +1,4 @@
-// Leitner scheduling logic from SPEC.md.
+// Leitner scheduling logic.
 // No browser code in here, so it can be tested with plain Node (node --test).
 // Every function takes "now" (milliseconds) so tests can use a fixed time.
 (function () {
